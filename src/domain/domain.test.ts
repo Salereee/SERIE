@@ -86,6 +86,34 @@ describe('doble progresión', () => {
     const s = suggest({ ...base, repMin: 8, repMax: 12, logs: [log(3, [[80, 8]]), log(2, [[80, 7]]), log(1, [[80, 10]])] });
     expect(s?.kind).toBe('mantener');
   });
+  it('tras obedecer una descarga reconstruye, no encadena otra', () => {
+    const range = { repMin: 8, repMax: 12, targetSets: 3 };
+    const three = (w: number, r: number): [number, number][] => [[w, r], [w, r], [w, r]];
+    let logs = [log(3, three(100, 8)), log(2, three(100, 9)), log(1, three(100, 11))];
+    const seen: [string, number, number][] = [];
+    for (let i = 4; i <= 9; i++) {
+      const s = suggest({ ...base, ...range, logs })!;
+      seen.push([s.kind, s.weightKg, s.reps]);
+      logs = [log(i, three(s.weightKg, s.reps)), ...logs];
+    }
+    expect(seen).toEqual([
+      ['deload', 90, 8],
+      ['reps', 90, 9],
+      ['reps', 90, 10],
+      ['reps', 90, 11],
+      ['reps', 90, 12],
+      ['subir', 92.5, 8],
+    ]);
+  });
+  it('subir de peso y bajar reps no cuenta como rendir menos', () => {
+    const s = suggest({ ...base, repMin: 8, repMax: 12, logs: [log(3, [[62.5, 9]]), log(2, [[62.5, 8]]), log(1, [[60, 12]])] });
+    expect(s?.kind).toBe('reps');
+    expect(s?.reps).toBe(10);
+  });
+  it('vuelve a sugerir descarga si cae de nuevo con el peso reducido', () => {
+    const s = suggest({ ...base, repMin: 8, repMax: 12, logs: [log(4, [[90, 6]]), log(3, [[90, 8]]), log(2, [[90, 10]]), log(1, [[100, 8]])] });
+    expect(s?.kind).toBe('deload');
+  });
   it('sin historial no sugiere', () => {
     expect(suggest({ ...base, logs: [] })).toBeNull();
   });

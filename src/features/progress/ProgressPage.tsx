@@ -5,6 +5,7 @@ import { db } from '../../db/db';
 import { useExerciseMap, useSettings } from '../../db/hooks';
 import { MUSCLE_LABEL, showsAdvancedMetrics, type ExerciseLog, type Muscle, type Session } from '../../db/schema';
 import { fmtDateShort, fmtRelativeDay, startOfWeek } from '../../domain/format';
+import { addWeeks, trainingStats, weeksBetween } from '../../domain/weeks';
 import { fmtVolume, fmtWeight } from '../../domain/units';
 import { Icon } from '../../ui/Icon';
 import { ShowMore } from '../../ui/ShowMore';
@@ -16,7 +17,6 @@ import { Help } from '../../ui/Help';
 import { Disclosure, useOpenSections } from '../../ui/Disclosure';
 import { PRRow } from '../../ui/PRRow';
 
-const WEEK = 7 * 86400000;
 const closedByDefault = () => false;
 
 export function ProgressPage() {
@@ -33,21 +33,9 @@ export function ProgressPage() {
 
   const now = Date.now();
   const thisWeek = startOfWeek(now);
-  const selWeek = thisWeek - weekOffset * WEEK;
+  const selWeek = addWeeks(thisWeek, -weekOffset);
 
-  const stats = useMemo(() => {
-    const ss = sessions ?? [];
-    const last30 = ss.filter((s) => s.startedAt >= now - 30 * 86400000).length;
-    const last8w = ss.filter((s) => s.startedAt >= thisWeek - 7 * WEEK).length;
-    let streak = 0;
-    for (let w = thisWeek; ; w -= WEEK) {
-      const has = ss.some((s) => s.startedAt >= w && s.startedAt < w + WEEK);
-      if (has) streak++;
-      else if (w !== thisWeek) break; // la semana en curso aún puede llenarse
-      if (streak > 520) break;
-    }
-    return { last30, perWeek: last8w / 8, streak };
-  }, [sessions, now, thisWeek]);
+  const stats = useMemo(() => trainingStats((sessions ?? []).map((s) => s.startedAt), now), [sessions, now]);
 
   // Volumen y series por grupo muscular (músculo principal), últimas 8 semanas.
   const muscleWeeks = useMemo(() => {
@@ -55,7 +43,7 @@ export function ProgressPage() {
     for (const l of logs) {
       const e = ex.get(l.exerciseId);
       if (!e) continue;
-      const w = Math.floor((thisWeek - startOfWeek(l.date)) / WEEK);
+      const w = weeksBetween(l.date, thisWeek);
       if (w < 0 || w > 7 + weekOffset) continue;
       const idx = w - weekOffset;
       if (idx < 0 || idx > 7) continue;

@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db, ensureSeed } from '../../db/db';
 import type { Program } from '../../db/schema';
-import { completeSet, finishSession, startSession, updateSet } from './actions';
+import { completeSet, deleteFinishedSession, finishSession, startSession, updateSet } from './actions';
 
 const program: Program = {
   id: 'p',
@@ -69,5 +69,49 @@ describe('sesión', () => {
     const a = await startSession();
     const b = await startSession({ program, dayId: 'd1' });
     expect(b.id).toBe(a.id);
+  });
+});
+
+describe('borrar una sesión', () => {
+  /** Sesión libre terminada, con una serie por ejercicio, fechada en el día indicado. */
+  const train = async (day: number, sets: [string, number, number][]) => {
+    const s = await startSession();
+    await db.sessions.update(s.id, {
+      startedAt: day * 86400000,
+      exercises: sets.map(([exerciseId, weightKg, reps], i) => ({
+        id: `${day}-${i}`,
+        exerciseId,
+        restSec: 90,
+        sets: [{ id: `${day}-${i}-0`, weightKg, reps, isWarmup: false, done: true }],
+      })),
+    });
+    await finishSession(s.id);
+    return s.id;
+  };
+  const prs = async (id: string) => (await db.sessions.get(id))!.summary!.prs;
+
+  it('recalcula los récords de las sesiones posteriores y los restaura al deshacer', async () => {
+    const first = await train(1, [['sentadilla', 100, 5]]);
+    const best = await train(2, [['sentadilla', 120, 5]]);
+    const later = await train(3, [['curl-barra', 30, 10], ['sentadilla', 110, 5]]);
+    const last = await train(4, [['curl-barra', 35, 10]]);
+    const before = await Promise.all([first, later, last].map(prs));
+    expect(before[1]).toEqual([]);
+
+    const undo = await deleteFinishedSession(best);
+    expect((await prs(later)).find((p) => p.kind === 'peso')).toEqual({ exerciseId: 'sentadilla', kind: 'peso', value: 110, previous: 100 });
+    expect(await prs(first)).toEqual(before[0]);
+    expect(await prs(last)).toEqual(before[2]); // otro ejercicio: no cambia
+
+    await undo();
+    expect(await Promise.all([first, later, last].map(prs))).toEqual(before);
+  });
+
+  it('si se borra la primera vez de un ejercicio, la siguiente deja de tener récords', async () => {
+    const first = await train(1, [['sentadilla', 100, 5]]);
+    const second = await train(2, [['sentadilla', 110, 5]]);
+    expect((await prs(second)).length).toBeGreaterThan(0);
+    await deleteFinishedSession(first);
+    expect(await prs(second)).toEqual([]);
   });
 });
