@@ -1,6 +1,6 @@
 import { db } from '../../db/db';
 import { getExerciseLogs } from '../../db/hooks';
-import type { Program, Session, SessionExercise, SetEntry } from '../../db/schema';
+import type { ExerciseLog, Program, Session, SessionExercise, SetEntry } from '../../db/schema';
 import { uid } from '../../domain/ids';
 import { buildLogs, setsVolume, workSets } from '../../domain/logs';
 import { computeRecords, sessionPRs, type Records } from '../../domain/records';
@@ -290,18 +290,44 @@ export async function finishSession(id: string): Promise<Session | undefined> {
 
 export const discardSession = (id: string) => db.sessions.delete(id);
 
-/** Borra una sesión terminada y sus logs. Devuelve lo necesario para deshacer. */
+/**
+ * Recalcula los récords guardados de las sesiones posteriores a una fecha, solo para los ejercicios indicados.
+ * Hay que llamarla dentro de una transacción sobre sessions y logs, con los logs ya actualizados.
+ */
+async function refreshLaterPRs(exerciseIds: string[], since: number) {
+  const logs = new Map<string, ExerciseLog[]>();
+  const later = new Set<string>();
+  for (const id of new Set(exerciseIds)) {
+    const list = await db.logs.where('exerciseId').equals(id).toArray();
+    logs.set(id, list);
+    for (const l of list) if (l.date > since) later.add(l.sessionId);
+  }
+  for (const s of await db.sessions.bulkGet([...later])) {
+    if (!s?.summary) continue;
+    const history = new Map([...logs].map(([id, list]) => [id, computeRecords(list.filter((l) => l.date < s.startedAt))]));
+    const order = s.exercises.map((e) => e.exerciseId);
+    // Los récords de otros ejercicios se quedan como están; sessionPRs omite los que no vienen en history.
+    const prs = [...s.summary.prs.filter((p) => !logs.has(p.exerciseId)), ...sessionPRs(s, history)];
+    prs.sort((a, b) => order.indexOf(a.exerciseId) - order.indexOf(b.exerciseId));
+    await db.sessions.update(s.id, { summary: { ...s.summary, prs } });
+  }
+}
+
+/** Borra una sesión terminada y sus logs, y pone al día los récords posteriores. Devuelve cómo deshacerlo. */
 export async function deleteFinishedSession(id: string) {
   return db.transaction('rw', db.sessions, db.logs, async () => {
     const s = await db.sessions.get(id);
     const logs = await db.logs.where('sessionId').equals(id).toArray();
     await db.sessions.delete(id);
     await db.logs.where('sessionId').equals(id).delete();
+    const exerciseIds = logs.map((l) => l.exerciseId);
+    if (s) await refreshLaterPRs(exerciseIds, s.startedAt);
     return async () => {
       if (!s) return;
       await db.transaction('rw', db.sessions, db.logs, async () => {
         await db.sessions.put(s);
         await db.logs.bulkPut(logs);
+        await refreshLaterPRs(exerciseIds, s.startedAt);
       });
     };
   });

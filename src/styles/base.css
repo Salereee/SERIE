@@ -264,13 +264,21 @@ li,
   flex-wrap: wrap;
   column-gap: 0;
   row-gap: 2px;
+  overflow-x: clip;
 }
+/* Cada parte lleva su "·" en un margen corrido a la izquierda: al inicio de línea queda fuera y se recorta. */
 .meta__part {
+  position: relative;
+  left: -1.5em;
+  padding-left: 1.5em;
   white-space: nowrap;
 }
-.meta__part + .meta__part::before {
+.meta__part::before {
   content: '·';
-  margin: 0 0.6em;
+  position: absolute;
+  left: 0;
+  width: 1.5em;
+  text-align: center;
 }
 /* Número y unidad nunca se separan (el texto se genera con espacio duro, esto es la red de seguridad). */
 .nowrap {

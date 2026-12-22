@@ -5,23 +5,9 @@
 .report__stats {
   --cols: 2 !important;
 }
-.report__stats .stat:nth-child(3) {
-  border-left: 0;
-  padding-left: 0;
-}
-.report__stats .stat:nth-child(n + 3) {
-  border-top: var(--b1);
-}
 @media (min-width: 700px) {
   .report__stats {
     --cols: 4 !important;
-  }
-  .report__stats .stat:nth-child(3) {
-    border-left: var(--b1);
-    padding-left: 12px;
-  }
-  .report__stats .stat:nth-child(n + 3) {
-    border-top: 0;
   }
 }
 .stat[data-accent] .num-lg {

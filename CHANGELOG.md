@@ -2,6 +2,18 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones con [SemVer](https://semver.org/lang/es/). La versión actual se ve en **Ajustes**.
 
+## [Sin publicar]
+
+### Corregido
+- La sugerencia de descarga ya no se encadena: después de bajar el peso, SERIE propone reconstruir desde ahí en vez de pedir otra bajada. Subir de peso al llegar al tope del rango tampoco cuenta ya como “rendir por debajo”.
+- Progreso: el volumen y las series por grupo muscular ya no mezclan dos semanas después del cambio de horario. La racha y el selector de semana también cuentan semanas de calendario.
+- Progreso: “por semana” promedia desde tu primera sesión (hasta 8 semanas), así que las primeras semanas ya no salen casi en cero.
+- Al borrar una sesión se recalculan los récords de las posteriores, y se restauran al deshacer.
+- Resumen: la tarjeta “Series” recupera su margen y la fecha ya no deja un “·” suelto al cambiar de línea.
+
+### Seguridad
+- Dependencias actualizadas (Vite, React Router y otras) para cerrar avisos de seguridad, sin cambios de versión mayor.
+
 ## [1.2.0] — 2026-10-01
 
 Rediseño minimal: mismos colores, menos ruido. Cada pantalla responde una sola pregunta (Hoy: ¿qué entreno?, Sesión: ¿cuánto levanté?, Progreso: ¿estoy avanzando?). Los datos guardados y los respaldos siguen siendo compatibles: el cambio es solo de interfaz.

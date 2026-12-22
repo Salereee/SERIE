@@ -25,8 +25,14 @@ export interface ProgressionInput {
 
 const DEFAULT_RANGE = { repMin: 8, repMax: 12 };
 
+/**
+ * Caída de rendimiento en las 3 últimas sesiones. Solo compara sesiones con el mismo peso: si el peso cambió
+ * (una descarga, o la subida que toca al llegar al tope), el 1RM estimado baja sin que rindas menos,
+ * y la cuenta empieza de nuevo.
+ */
 function trend(logs: ExerciseLog[]): 'deload' | 'mantener' | null {
   if (logs.length < 3) return null;
+  if (logs.slice(0, 3).some((l) => Math.abs(l.topWeightKg - logs[0].topWeightKg) > 0.01)) return null;
   const [a, b, c] = logs.map((l) => l.best1RM);
   // Tres sesiones bajando de forma sostenida (≥3 % en total).
   if (a < b && b < c && a <= c * 0.97) return 'deload';

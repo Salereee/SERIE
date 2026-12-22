@@ -1,23 +1,23 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import type { Session } from '../../db/schema';
 import { fmtDateFull, fmtDateShort, startOfWeek } from '../../domain/format';
+import { addWeeks, weeksBetween } from '../../domain/weeks';
 import './charts.css';
 
 /* ——— Sesiones por semana: una barra por semana, la actual en acento ——— */
 
 export function WeekBars({ sessions, weeks = 12 }: { sessions: Pick<Session, 'startedAt'>[]; weeks?: number }) {
   const counts = useMemo(() => {
-    const WEEK = 7 * 86400000;
-    const current = startOfWeek(Date.now());
+    const now = Date.now();
     const out = Array<number>(weeks).fill(0);
     for (const s of sessions) {
-      const i = weeks - 1 - Math.round((current - startOfWeek(s.startedAt)) / WEEK);
+      const i = weeks - 1 - weeksBetween(s.startedAt, now);
       if (i >= 0 && i < weeks) out[i]++;
     }
     return out;
   }, [sessions, weeks]);
   const max = Math.max(1, ...counts);
-  const first = startOfWeek(Date.now()) - (weeks - 1) * 7 * 86400000;
+  const first = addWeeks(startOfWeek(Date.now()), 1 - weeks);
   return (
     <figure className="wbars" aria-label={`Sesiones por semana, últimas ${weeks}: ${counts.join(', ')}. Esta semana: ${counts[weeks - 1]}.`}>
       <div className="wbars__cols" aria-hidden="true">
